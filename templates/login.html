@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Iniciar sesión · Appi eléctrico SPCR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="panel auth-card">
+      <div class="brand auth-brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <h1>Appi eléctrico</h1>
+          <p>SPCR v2 · IEC 62305-2/3 · NTC 4552 · RETIE</p>
+        </div>
+      </div>
+
+      <h2 class="auth-title">{{ "Crear cuenta" if mode == "register" else "Iniciar sesión" }}</h2>
+      <p class="hint">
+        {% if mode == "register" %}
+          Registra tu usuario para acceder al sistema de análisis de riesgo y apantallamiento.
+        {% else %}
+          Ingresa con tu correo y contraseña para acceder a tus cálculos y memorias SPCR.
+        {% endif %}
+      </p>
+
+      {% if error %}
+      <div class="auth-alert err" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('register' if mode == 'register' else 'login', next=next_url) }}" class="auth-form">
+        {% if mode == "register" %}
+        <label>Nombre completo
+          <input type="text" name="name" required autocomplete="name" placeholder="Ing. Juan Pérez" value="{{ form_name or '' }}" />
+        </label>
+        {% endif %}
+        <label>Correo electrónico
+          <input type="email" name="email" required autocomplete="email" placeholder="ingeniero@bimgeniero.com" value="{{ form_email or '' }}" />
+        </label>
+        <label>Contraseña
+          <input type="password" name="password" required minlength="6" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" placeholder="••••••••" />
+        </label>
+        <button type="submit" class="btn copper auth-submit">
+          {{ "Crear cuenta" if mode == "register" else "Entrar" }}
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        {% if mode == "register" %}
+          ¿Ya tienes cuenta? <a href="{{ url_for('login', next=next_url) }}">Iniciar sesión</a>
+        {% elif allow_registration %}
+          ¿No tienes cuenta? <a href="{{ url_for('register', next=next_url) }}">Crear una cuenta</a>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

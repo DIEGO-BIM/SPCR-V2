@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Appi eléctrico · IEC 62305</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <h1>Appi eléctrico</h1>
+          <p>Riesgo + apantallamiento · IEC 62305-2/3 · NTC 4552 · RETIE</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost" id="btn-perfil">Mi Firma / Logo</button>
+        <button type="button" class="btn ghost" id="btn-abrir">Abrir proyecto</button>
+        <button type="button" class="btn ghost" id="btn-guardar">Guardar proyecto</button>
+        <button type="button" class="btn ghost" id="btn-ejemplo">Ejemplo</button>
+        <button type="button" class="btn" id="btn-calcular">Analizar y diseñar</button>
+        <button type="button" class="btn copper" id="btn-word">Memoria Word</button>
+        <button type="button" class="btn ghost" id="btn-excel">Presupuesto Excel</button>
+        <button type="button" class="btn ghost" id="btn-dxf">Plano AutoCAD (DXF)</button>
+        <button type="button" class="btn ghost" id="btn-dxf3d">AutoCAD 3D (esferas)</button>
+        <button type="button" class="btn ghost" id="btn-ifc">Modelo BIM (IFC)</button>
+        <input type="file" id="file-proyecto" accept=".spcr,.json" hidden />
+        {% if current_user %}
+        <div class="user-pill" title="{{ current_user.email }}">
+          <span class="user-avatar" aria-hidden="true">{{ (current_user.name or current_user.email)[0]|upper }}</span>
+          <span class="user-name">{{ current_user.name or current_user.email }}</span>
+          <a href="{{ url_for('logout') }}" class="btn ghost user-logout">Salir</a>
+        </div>
+        {% endif %}
+      </div>
+    </header>
+    <main class="layout">
+      <form id="formulario" class="panel form-panel" autocomplete="off">
+        <section class="block">
+          <h2>1. Identificación</h2>
+          <p class="hint">Obligatorios para la memoria. <strong>Guardar proyecto</strong> descarga un archivo <code>.spcr</code> con el nombre del proyecto (cálculo + memoria Word) para abrirlo después.</p>
+          <label id="wrap-recientes" hidden>Proyectos guardados
+            <select id="proyectos-recientes"><option value="">Abrir uno reciente…</option></select>
+          </label>
+          <div class="grid-2">
+            <label>Nombre del proyecto *<input name="nombre_proyecto" required placeholder="SPCR Bodega El Recreo" /></label>
+            <label>Cliente *<input name="nombre_cliente" required /></label>
+            <label>Dirección *<input name="direccion" required /></label>
+            <label>Ciudad *<input name="ciudad" required placeholder="Medellín" /></label>
+            <label>Departamento<input name="departamento" /></label>
+            <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" /></label>
+            <label>Empresa diseñadora<input name="empresa_diseno" /></label>
+            <label>Ingeniero responsable<input name="ingeniero" /></label>
+            <label>Matrícula profesional<input name="matricula_profesional" /></label>
+          </div>
+        </section>
+
+        <section class="block">
+          <h2>2. Tipo de construcción</h2>
+          <label>Uso / tipología
+            <select name="tipo_construccion" id="tipo_construccion">
+              {% for k, v in tipos.items() %}
+              <option value="{{ k }}" {% if k == 'industrial' %}selected{% endif %}>{{ v.nombre }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <p class="nota" id="nota-tipo"></p>
+        </section>
+
+        <section class="block">
+          <h2>3. Geometría y rayos</h2>
+          <label>Modo de geometría
+            <select name="modo_geometria" id="modo_geometria">
+              <option value="edificio" selected>Edificio / cubierta (terraza o tejado)</option>
+              <option value="estadio">Estadio / recinto: graderías + torres de iluminación</option>
+            </select>
+          </label>
+          <p class="hint" id="nota-modo">Un edificio se describe con L, W, H y la cubierta. Un estadio se describe con cancha, graderías a distinta cota y un número de torres mucho más altas que la cancha.</p>
+
+          <div id="bloque-edificio">
+          <div class="grid-3">
+            <label>Largo L (m)<input type="number" step="any" name="L" id="inp-L" value="40" min="1" /></label>
+            <label>Ancho W (m)<input type="number" step="any" name="W" id="inp-W" value="24" min="1" /></label>
+            <label id="lbl-H">Alto H / alero (m)<input type="number" step="any" name="H" id="inp-H" value="10" min="1" /></label>
+          </div>
+          </div>
+          <div class="grid-3">
+            <label>Ciudad para Ng
+              <select name="ciudad_ng" id="ciudad_ng">
+                {% for k, v in ciudades.items() %}
+                <option value="{{ k }}" {% if k == 'medellin' %}selected{% endif %}>{{ v.nombre }}{% if v.Ng %} (Ng={{ v.Ng }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Ng (1/km²·año)<input type="number" step="any" name="Ng" id="Ng" value="12" min="0.1" /></label>
+            <label>Días de tormenta Td<input type="number" step="any" name="Td" id="Td" value="100" /></label>
+            <label>Emplazamiento
+              <select name="emplazamiento">
+                {% for k, v in emplazamientos.items() %}
+                <option value="{{ k }}" {% if k == 'aislada' %}selected{% endif %}>{{ v.nombre }} (Cd={{ v.Cd }})</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Ambiente
+              <select name="ambiente">
+                {% for k, v in ambientes.items() %}
+                <option value="{{ k }}" {% if k == 'suburbano' %}selected{% endif %}>{{ v.nombre }} (Ce={{ v.Ce }})</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Personas habituales<input type="number" name="personas" value="25" min="1" /></label>
+            <label>Horas/año de ocupación<input type="number" name="horas_ocupacion" value="4000" min="1" max="8760" /></label>
+          </div>
+
+          <div id="bloque-estadio" hidden>
+            <h3 class="subh">Cancha y graderías</h3>
+            <p class="hint">Plantilla FIFA: cancha 105 × 68 m. Las graderías rodean la cancha a cota intermedia. Las torres quedan muy por encima de ambos.</p>
+            <div class="row-actions">
+              <button type="button" class="btn ghost" id="btn-fifa">Plantilla FIFA (105 × 68 m, 4 torres)</button>
+            </div>
+            <div class="grid-3">
+              <label>Cancha largo (m)<input type="number" step="any" name="cancha_L" value="105" min="10" /></label>
+              <label>Cancha ancho (m)<input type="number" step="any" name="cancha_W" value="68" min="8" /></label>
+              <label>Cota de la cancha (m)<input type="number" step="any" name="H_cancha" value="0" min="0" /></label>
+              <label>Forma de las graderías
+                <select name="forma_graderia" id="forma_graderia">
+                  {% for k, v in formas_graderia.items() %}
+                  <option value="{{ k }}" {% if k == '4_lados' %}selected{% endif %}>{{ v.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>Profundidad de graderías (m)<input type="number" step="any" name="profundidad_graderia_m" value="28" min="0" /></label>
+              <label>Separación cancha → 1ª fila (m)<input type="number" step="any" name="offset_cancha_m" value="8" min="0" /></label>
+              <label>Altura frente (1ª fila) (m)<input type="number" step="any" name="H_frente_graderia" value="3" min="0" /></label>
+              <label>Altura coronación / último graderío (m)<input type="number" step="any" name="H_fondo_graderia" value="18" min="0" /></label>
+            </div>
+            <h3 class="subh">Torres de iluminación</h3>
+            <p class="hint">Número, altura (muy por encima de cancha y graderías) y colocación. Si el fuste es metálico continuo se modela como captador natural (IEC 62305-3 §5.2.5).</p>
+            <div class="grid-3">
+              <label>Número de torres<input type="number" name="n_torres" id="n_torres" value="4" min="1" max="24" /></label>
+              <label>Altura de torres (m)<input type="number" step="any" name="H_torre" value="45" min="5" /></label>
+              <label>Retiro fuera del recinto (m)<input type="number" step="any" name="retiro_torres_m" value="8" min="0" /></label>
+              <label>Colocación
+                <select name="colocacion_torres" id="colocacion_torres">
+                  {% for k, v in colocacion_torres.items() %}
+                  <option value="{{ k }}" {% if k == 'exteriores' %}selected{% endif %}>{{ v.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+            </div>
+            <label>Coordenadas manuales (una torre por línea: X, Y, H). Vacío = colocación automática
+              <textarea name="torres_manual" id="torres_manual" rows="4" placeholder="0, 0, 45&#10;181, 0, 45&#10;181, 144, 45&#10;0, 144, 45"></textarea>
+            </label>
+            <label class="check"><input type="checkbox" name="torre_natural" id="torre_natural" checked /> Torres metálicas continuas (captador natural / fuste)</label>
+            <label class="check"><input type="checkbox" name="malla_graderias" id="malla_graderias" checked /> Añadir malla y puntas en coronación de graderías si las torres no cubren</label>
+          </div>
+
+          <div id="bloque-cubierta">
+          <h3 class="subh" id="tit-cubierta">Configuración de la cubierta</h3>
+          <p class="hint" id="nota-cubierta">Si no es terraza plana, la malla se mide sobre el faldón (IEC 62305-3) y el riesgo usa la cota de cumbrera.</p>
+          <div class="grid-3">
+            <label>Tipo de cubierta
+              <select name="tipo_cubierta" id="tipo_cubierta">
+                {% for k, v in cubiertas.items() if k != 'estadio' %}
+                <option value="{{ k }}" {% if k == 'plana' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas cuatro_aguas diente_sierra boveda">Pendiente definida por
+              <select name="pendiente_modo" id="pendiente_modo">
+                <option value="angulo" selected>Ángulo (°)</option>
+                <option value="porcentaje">Porcentaje (%)</option>
+                <option value="cota">Cota de cumbrera (m)</option>
+              </select>
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas cuatro_aguas diente_sierra" data-modo="angulo">Ángulo de pendiente (°)
+              <input type="number" step="any" name="pendiente_deg" value="20" min="0" max="80" />
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas cuatro_aguas diente_sierra" data-modo="porcentaje">Pendiente (%)
+              <input type="number" step="any" name="pendiente_pct" value="30" min="0" />
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas cuatro_aguas diente_sierra boveda" data-modo="cota" id="lbl-Hc">Cota de cumbrera (m)
+              <input type="number" step="any" name="H_cumbrera" value="14" min="0" />
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas diente_sierra boveda">Cumbrera / pendiente paralela a
+              <select name="pendiente_eje">
+                <option value="L" selected>Largo L (pendiente a lo ancho)</option>
+                <option value="W">Ancho W (pendiente a lo largo)</option>
+              </select>
+            </label>
+            <label class="campo-cubierta" data-para="un_agua dos_aguas cuatro_aguas diente_sierra">Voladizo de alero (m)
+              <input type="number" step="any" name="voladizo_m" value="0" min="0" />
+            </label>
+            <label class="campo-cubierta" data-para="cuatro_aguas">Longitud de cumbrera (m)
+              <input type="number" step="any" name="L_cumbrera" placeholder="Vacío = L − W (limatesas 45°)" min="0" />
+            </label>
+            <label class="campo-cubierta" data-para="diente_sierra">Número de dientes
+              <input type="number" name="n_dientes" value="4" min="1" max="40" />
+            </label>
+            <label class="campo-cubierta" data-para="diente_sierra">Cota alta de cada diente (m)
+              <input type="number" step="any" name="H_diente_alto" placeholder="Si se omite, usa pendiente" min="0" />
+            </label>
+            <label class="campo-cubierta" data-para="boveda">Flecha de la bóveda (m)
+              <input type="number" step="any" name="flecha_m" value="4" min="0.1" />
+            </label>
+            <label class="campo-cubierta" data-para="boveda">Radio (m), opcional
+              <input type="number" step="any" name="radio_boveda" placeholder="Se calcula con la flecha" min="0" />
+            </label>
+          </div>
+          <label class="check campo-cubierta" data-para="dos_aguas">
+            <input type="checkbox" name="asimetrico" id="asimetrico" /> Faldones asimétricos
+          </label>
+          <div class="grid-3 campo-cubierta" id="wrap-asimetrico" data-para="dos_aguas" hidden>
+            <label>Distancia alero 1 → cumbrera (m)<input type="number" step="any" name="W1" min="0.1" /></label>
+            <label>Distancia alero 2 → cumbrera (m)<input type="number" step="any" name="W2" min="0.1" /></label>
+          </div>
+
+          <h3 class="subh">Material de cubierta y salientes</h3>
+          <div class="grid-3">
+            <label>Material de la cubierta
+              <select name="material_cubierta" id="material_cubierta">
+                {% for k, v in materiales_cubierta.items() %}
+                <option value="{{ k }}" {% if k == 'concreto' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Espesor de lámina (mm)
+              <input type="number" step="any" name="espesor_cubierta_mm" value="0.5" min="0" />
+            </label>
+            <label>Salientes (chimeneas, equipos)
+              <input type="number" name="n_salientes" value="0" min="0" />
+            </label>
+            <label>Altura típica del saliente (m)
+              <input type="number" step="any" name="h_saliente_m" value="1.2" min="0" />
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="cubierta_natural" id="cubierta_natural" /> Usar la lámina metálica como captador natural (IEC 62305-3 Tabla 3)</label>
+          <label class="check"><input type="checkbox" name="admite_perforacion" id="admite_perforacion" checked /> Se admite perforación de la lámina por el impacto</label>
+          <p class="nota" id="nota-material-cubierta"></p>
+          </div>
+        </section>
+
+        <section class="block">
+          <h2>4. Factores de pérdida (IEC 62305-2)</h2>
+          <div class="grid-2">
+            <label>Tipo de piso (toque/paso)
+              <select name="piso">
+                {% for k, v in pisos.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Riesgo de incendio
+              <select name="rf" id="rf">
+                {% for k, v in incendios.items() %}
+                <option value="{{ k }}" {% if k == 'ordinario' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Medidas contra incendio
+              <select name="rp">
+                {% for k, v in rp.items() %}
+                <option value="{{ k }}" {% if k == 'manual' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Peligro especial / pánico
+              <select name="hz" id="hz">
+                {% for k, v in hz.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Medidas contra lesiones
+              <select name="pta">
+                {% for k, v in pta.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Forzar nivel LPS
+              <select name="lpl_forzado">
+                <option value="" selected>Automático (según riesgo)</option>
+                {% for k, v in niveles.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="tiene_spd" id="tiene_spd" /> Ya hay SPD coordinados en acometidas</label>
+          <label class="check"><input type="checkbox" name="servicio_publico" id="servicio_publico" /> Evalúa R2 (servicio público)</label>
+          <label class="check"><input type="checkbox" name="cultural" id="cultural" /> Evalúa R3 (patrimonio cultural)</label>
+        </section>
+
+        <section class="block">
+          <h2>5. Acometidas</h2>
+          <p class="hint">Longitud hasta el primer nodo (máx. 1 000 m si se desconoce). Ci y Ct según IEC 62305-2 Anexo A.</p>
+          <div class="grid-3">
+            <label>Energía — Lc (m)<input type="number" step="any" name="energia_Lc" value="300" min="0" /></label>
+            <label>Energía — instalación
+              <select name="energia_Ci">
+                {% for k, v in lineas_ci.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Energía — tipo
+              <select name="energia_Ct">
+                {% for k, v in lineas_ct.items() %}
+                <option value="{{ k }}" {% if k == 'bt' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Telecom — Lc (m)<input type="number" step="any" name="telecom_Lc" value="150" min="0" /></label>
+            <label>Telecom — instalación
+              <select name="telecom_Ci">
+                {% for k, v in lineas_ci.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Telecom — tipo
+              <select name="telecom_Ct">
+                {% for k, v in lineas_ct.items() %}
+                <option value="{{ k }}" {% if k == 'telecom' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="energia_apantallada" /> Línea de energía apantallada</label>
+          <label class="check"><input type="checkbox" name="telecom_apantallada" /> Línea de telecom apantallada</label>
+        </section>
+
+        <section class="block">
+          <h2>6. Captación, materiales y tierra</h2>
+          <div class="grid-3">
+            <label>Método de captación
+              <select name="metodo_captacion">
+                {% for k, v in metodos.items() %}
+                <option value="{{ k }}" {% if k == 'mixto' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Material
+              <select name="material">
+                {% for k, v in materiales.items() %}
+                <option value="{{ k }}">{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Puesta a tierra SPCR
+              <select name="tierra">
+                {% for k, v in tierras.items() %}
+                <option value="{{ k }}" {% if k == 'mixto' %}selected{% endif %}>{{ v.nombre }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Altura de puntas (m)<input type="number" step="any" name="h_punta" value="1.5" min="0.3" /></label>
+            <label>ρ del terreno (Ω·m)<input type="number" step="any" name="rho" value="100" min="1" /></label>
+            <label>KS3 (cableado interno, 1 = no apantallado)<input type="number" step="any" name="KS3" value="1" min="0.01" max="1" /></label>
+            <label>KS2 (apantallamiento espacial interno)<input type="number" step="any" name="KS2" value="1" min="0.01" max="1" /></label>
+            <label>Uw equipo (kV impulso, opcional)<input type="number" step="any" name="Uw_kV" placeholder="ej. 1.5 o 2.5" min="0.1" /></label>
+          </div>
+        </section>
+      </form>
+
+      <aside class="panel results-panel">
+        <div class="empty" id="empty-state">
+          <div class="mark lg"></div>
+          <h2>Sin análisis</h2>
+          <p>Complete geometría (edificio o <strong>estadio con graderías y torres</strong>), Ng y tipo de construcción. Pulse <strong>Analizar y diseñar</strong>. El programa calcula R1–R4 y dimensiona el apantallamiento IEC 62305-3 (esfera rodante sobre cancha y graderías cuando hay torres altas).</p>
+        </div>
+        <div id="out" hidden>
+          <div class="verdict" id="verdict"></div>
+          <button type="button" class="btn ghost" id="btn-docx-guardada" hidden>Descargar memoria guardada</button>
+          <div class="kpis" id="kpis"></div>
+          <canvas id="croquis" width="640" height="400"></canvas>
+          <canvas id="alzado" width="640" height="320"></canvas>
+          <h3>Vista 3D interactiva (Esferas rodantes)</h3>
+          <div class="viewer3d-bar">
+            <button type="button" class="btn ghost" id="btn-ver-3d">Cargar vista 3D interactiva</button>
+            <span class="hint">Verde translúcido = protegido · Rojo = expuesto · Arrastre para rotar</span>
+          </div>
+          <div id="viewer3d" class="viewer3d" hidden></div>
+          <h3>Riesgos IEC 62305-2</h3>
+          <div class="table-wrap"><table class="data" id="tbl-r"></table></div>
+          <h3>Aporte por componente (R1)</h3>
+          <div id="risk-bars" class="risk-bars"></div>
+          <h3>Diseño LPS / apantallamiento</h3>
+          <div id="lps-txt"></div>
+          <h3>Coordinación de DPS / SPD (IEC 62305-4)</h3>
+          <p class="hint" id="spd-nota"></p>
+          <div class="table-wrap"><table class="data" id="tbl-spd"></table></div>
+          <h3>Presupuesto referencial (APU)</h3>
+          <p class="hint" id="apu-resumen"></p>
+          <div class="table-wrap"><table class="data" id="tbl-apu"></table></div>
+          <h3>Desarrollo</h3>
+          <div id="pasos"></div>
+        </div>
+      </aside>
+    </main>
+    <div id="toast" class="toast" hidden></div>
+    <div id="dlg-abrir" class="dlg" hidden>
+      <div class="dlg-card" role="dialog" aria-labelledby="dlg-abrir-titulo">
+        <h2 id="dlg-abrir-titulo">Abrir proyecto</h2>
+        <p class="hint">Archivos <code>.spcr</code> guardados en este equipo.</p>
+        <ul id="lista-proyectos" class="dlg-list"></ul>
+        <p id="dlg-abrir-vacio" class="hint" hidden>No hay archivos .spcr guardados aún.</p>
+        <div class="dlg-actions">
+          <button type="button" class="btn ghost" id="btn-examinar">Examinar…</button>
+          <button type="button" class="btn ghost" id="btn-cerrar-abrir">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <div id="dlg-perfil" class="dlg" hidden>
+      <div class="dlg-card" role="dialog" aria-labelledby="dlg-perfil-titulo">
+        <h2 id="dlg-perfil-titulo">Mi Firma / Marca Blanca</h2>
+        <p class="hint">Estos datos y logo se aplican por defecto en la memoria Word y nuevos proyectos.</p>
+        <div class="grid-2" style="margin-top:10px;">
+          <label>Empresa / Firma<input id="pf-empresa" placeholder="Ingeniería Eléctrica S.A.S." /></label>
+          <label>Ingeniero responsable<input id="pf-ingeniero" /></label>
+          <label>Matrícula profesional (M.P.)<input id="pf-mp" /></label>
+          <label>Moneda presupuesto
+            <select id="pf-moneda">
+              <option value="COP">COP ($)</option>
+              <option value="USD">USD ($)</option>
+            </select>
+          </label>
+        </div>
+        <label style="margin-top:8px;">Logo de empresa (PNG/JPG, máx. 1 MB)
+          <input type="file" id="pf-logo" accept="image/png,image/jpeg" />
+        </label>
+        <div id="pf-logo-prev" class="hint" style="margin-top:6px;"></div>
+        <div class="dlg-actions">
+          <button type="button" class="btn" id="btn-guardar-perfil">Guardar perfil</button>
+          <button type="button" class="btn ghost" id="btn-cerrar-perfil">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    window.CATALOGOS = {
+      tipos: {{ tipos | tojson }},
+      ciudades: {{ ciudades | tojson }},
+      cubiertas: {{ cubiertas | tojson }},
+      materialesCubierta: {{ materiales_cubierta | tojson }},
+      formasGraderia: {{ formas_graderia | tojson }},
+      colocacionTorres: {{ colocacion_torres | tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
